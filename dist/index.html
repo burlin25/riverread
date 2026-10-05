@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101b19"><meta name="description" content="Build your poker intuition. Estimate your equity, reveal the odds, and practice Texas Hold’em at your own pace.">
+  <title>Felt — Poker Equity Trainer</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23101b19'/%3E%3Ctext x='32' y='48' text-anchor='middle' font-size='52' fill='%23d4ed8c'%3E♠%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="./" aria-label="Felt home"><span class="brand-suit">♠</span>felt<span class="brand-dot">.</span></a><div class="app-label">THE EQUITY TRAINER</div><button class="text-button" id="help-button"><span class="help-icon">?</span> How to play</button></header>
+  <main>
+    <section class="intro"><div><div class="eyebrow"><span></span> A LITTLE PRACTICE. A BETTER READ.</div><h1>Trust your gut.<br class="mobile-break"> Then test it.</h1><p>Read the table. Estimate your equity. Sharpen your edge.</p></div><div class="session-stats"><div><span class="stat-icon">◎</span><strong id="hands-stat">0</strong><small>Hands played</small></div><div><span class="stat-icon">↗</span><strong id="accuracy-stat">—</strong><small>Avg. error</small></div><div><span class="stat-icon">ϟ</span><strong id="streak-stat">0</strong><small>On-target streak</small></div></div></section>
+    <div class="workspace">
+      <section class="table-panel" aria-label="Poker practice table">
+        <div class="table-toolbar"><div class="table-title"><span class="small-suit">♠</span> TEXAS HOLD’EM <span class="divider">/</span> <span id="hand-number">HAND 01</span></div><span class="practice-pill">Practice mode</span></div>
+        <div class="table-stage">
+          <div class="poker-table"><div class="felt-surface"><div class="inner-ring"></div><div class="table-watermark">felt<span>POKER CLUB</span></div></div></div>
+          <div class="opponents" id="opponents"><div class="opponent"><div class="mini-cards"><div class="mini-back"></div><div class="mini-back"></div></div><span>OPPONENT 1</span><small>Random hand</small></div></div>
+          <div class="board-area"><div class="board-label" id="board-label">THE FLOP</div><div class="board" id="board"><div class="slot"></div><div class="slot"></div><div class="slot"></div><div class="slot empty">TURN</div><div class="slot empty">RIVER</div></div><div class="table-note" id="table-note">What’s your share of the pot?</div></div>
+          <div class="hero-area"><div class="hero-cards" id="hero-cards"></div><div class="you-label"><span></span> YOUR HAND</div><div id="hand-description" class="hand-description">Ace–king suited</div></div>
+          <div class="dealer" title="Dealer button">D</div>
+        </div>
+        <div class="table-controls"><label>Street<select id="street"><option value="3">Flop · 3 cards</option><option value="4">Turn · 4 cards</option><option value="5">River · 5 cards</option></select></label><label>Opponents<select id="opponent-count"><option value="1">1 opponent</option><option value="2">2 opponents</option><option value="3">3 opponents</option><option value="5">5 opponents</option></select></label><button class="shuffle-button" id="shuffle" title="Skip and deal a new hand"><span>⤨</span> New hand</button></div>
+      </section>
+      <aside class="estimate-panel"><div class="panel-eyebrow">MAKE YOUR READ</div><h2>What’s your equity?</h2><p class="panel-copy">Estimate your share of the pot against <span id="opponent-copy">one random hand</span>, if everyone reaches the showdown.</p><div id="guess-view"><div class="estimate-value"><input id="estimate-number" type="number" min="0" max="100" value="50" aria-label="Your equity estimate in percent"><span>%</span></div><input id="estimate-slider" class="range" type="range" min="0" max="100" value="50" aria-label="Adjust equity estimate"><div class="range-labels"><span>0% · No chance</span><span>100% · Certain</span></div><div class="quick-values"><button data-estimate="25">25%</button><button data-estimate="50" class="selected">50%</button><button data-estimate="75">75%</button></div><button class="primary-button" id="reveal">Reveal my equity <span>↵</span></button><p class="button-caption">Aim to get within 5 percentage points.</p></div><div id="result-view" hidden aria-live="polite"></div><div class="panel-bottom"><span>♧</span><div><strong>Every hand is a fresh perspective.</strong><p>Take your time. There’s no clock at this table.</p></div></div></aside>
+    </div>
+    <section class="below-table"><div class="learning-note"><span class="note-icon">✧</span><div><h3>The read behind the number</h3><p id="learning-copy">A strong starting hand is only part of the story. The board and number of opponents change your equity.</p></div></div><div class="session-history"><span class="history-label">YOUR LAST 8 READS</span><div id="history"><span class="history-empty">Your first read starts here.</span></div></div></section>
+    <footer><span>Build intuition, one hand at a time.</span><span>Texas Hold’em <span class="footer-dot">·</span> Equity includes split pots</span></footer>
+  </main>
+  <dialog id="help-dialog"><button id="close-help" class="dialog-close" aria-label="Close instructions">×</button><div class="panel-eyebrow">WELCOME TO THE TABLE</div><h2>A better feel for the odds.</h2><ol><li><strong>Read your hand.</strong> Your two cards are at the bottom. The cards in the center are shared by everyone.</li><li><strong>Make an estimate.</strong> Equity is your average share of the pot at showdown. An equal two-way tie counts as half a win.</li><li><strong>Check your read.</strong> We simulate 20,000 possible deals for the unknown cards and random opponent hands. Results are estimates, typically within about one percentage point.</li><li><strong>Keep practicing.</strong> A read within 5 percentage points builds your streak. Change the street or opponent count for a new challenge.</li></ol><p>Your practice history is saved only in this browser. Opponents are equally likely to hold any available two-card hand; no betting ranges are assumed.</p><button class="primary-button" id="start-practice">Back to the table</button></dialog>
+  <script type="module" src="app.js"></script>
+</body></html>

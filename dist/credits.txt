@@ -1,0 +1,5 @@
+Playing-card face images are provided by Deck of Cards API, Chase Roberts.
+https://www.deckofcardsapi.com/
+https://github.com/crobertsbmw/deckofcards
+
+DM Sans and Manrope fonts are served by Google Fonts under their open font licenses.
