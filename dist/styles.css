@@ -9,4 +9,6 @@
 @media(max-width:1150px) and (min-width:901px){.board-area{top:121px}.session-stats strong{font-size:20px}}
 @media(max-width:900px){.board-area{top:125px}}
 @media(max-width:600px){.board-area{top:131px}.card-art{border-radius:4px}.session-stats strong{font-size:21px}.opponents:has(.opponent:nth-child(5)){gap:5px;left:4%;right:4%}.opponents:has(.opponent:nth-child(5)) .opponent{min-width:0;flex:1}.opponents:has(.opponent:nth-child(5)) .opponent>span{font-size:7px}}
+.session-stats strong{white-space:nowrap}
+@media(max-width:600px){.session-stats>div{padding-left:6px;padding-right:6px;grid-template-columns:16px auto;gap:6px 3px}.session-stats strong{font-size:18px}.stat-icon{font-size:17px}.session-stats small{font-size:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;animation-delay:0ms!important;scroll-behavior:auto!important}}
