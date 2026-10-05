@@ -1,4 +1,5 @@
 import {simulate,handCategory} from './engine.js';
+import {explainEquity} from './explanation.js';
 const $ = id => document.getElementById(id);
 const suits = ['♠','♥','♦','♣'];
 const ranks = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
@@ -8,10 +9,25 @@ function cardMarkup(id,index=0) {
   return `<div class="card dealing ${suit===1||suit===2?'red':''}" style="--delay:${index*70}ms" role="img" aria-label="${ranks[rank-2]} of ${['spades','hearts','diamonds','clubs'][suit]}"><div class="card-inner"><div class="card-front"><img class="card-art" src="cards/${code}.png" alt="" draggable="false" width="226" height="314"></div><div class="card-back"></div></div></div>`;
 }
 let hero=[12,11],board=[10,5,26],opponents=1,dealId=0,round=1,phase='guess',result=null,pending=null,worker=null;
+let timerSetting=0,timerInterval=null,timerDeadline=0,timerRemaining=0;
 let stats={count:0,totalError:0,streak:0,history:[]};
 try{const saved=JSON.parse(localStorage.getItem('felt-practice-v1'));if(saved&&Number.isInteger(saved.count)&&saved.count>=0&&Number.isFinite(saved.totalError)&&saved.totalError>=0&&Number.isInteger(saved.streak)&&saved.streak>=0&&Array.isArray(saved.history)&&saved.history.every(x=>Number.isFinite(x.error)&&x.error>=0&&Number.isFinite(x.guess)&&Number.isFinite(x.equity)))stats=saved;}catch{}
+try{const saved=Number(localStorage.getItem('riverread-timer'));if([0,5,10,30].includes(saved))timerSetting=saved;}catch{}
 const timers=[];
 const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
+function stopTimer(hide=true){if(timerInterval)clearInterval(timerInterval);timerInterval=null;timerDeadline=0;timerRemaining=0;if(hide)$('timer-pill').hidden=true;$('timer-pill').classList.remove('urgent');}
+function updateTimer(){
+  if(!timerDeadline||phase!=='guess')return;
+  const seconds=Math.max(0,Math.ceil((timerDeadline-Date.now())/1000));
+  $('timer-display').textContent=seconds;$('timer-pill').classList.toggle('urgent',seconds<=5);
+  if(seconds===0){stopTimer(false);$('timer-pill').classList.add('urgent');reveal(Number($('estimate-number').value),{timedOut:true});}
+}
+function startTimer(duration=timerSetting){
+  stopTimer();if(!duration||phase!=='guess')return;
+  $('timer-pill').hidden=false;timerDeadline=Date.now()+duration*1000;updateTimer();timerInterval=setInterval(updateTimer,200);
+}
+function pauseTimer(){if(!timerDeadline)return;timerRemaining=Math.max(0,timerDeadline-Date.now());if(timerInterval)clearInterval(timerInterval);timerInterval=null;timerDeadline=0;}
+function resumeTimer(){if(!timerRemaining||phase!=='guess')return;const remaining=timerRemaining;timerRemaining=0;timerDeadline=Date.now()+remaining;updateTimer();timerInterval=setInterval(updateTimer,200);}
 function setEstimate(value){const n=Math.min(100,Math.max(0,Math.round(Number(value)||0)));$('estimate-number').value=n;$('estimate-slider').value=n;$('estimate-slider').style.background=`linear-gradient(to right,var(--lime) ${n}%,#3b493c ${n}%)`;document.querySelectorAll('[data-estimate]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.estimate)===n));return n;}
 function renderStats(){
   $('hands-stat').textContent=stats.count;
@@ -36,6 +52,7 @@ function renderDeal(){
   $('guess-view').hidden=false;$('result-view').hidden=true;$('result-view').innerHTML='';
   $('table-note').textContent='What’s your share of the pot?';setEstimate(50);describe();
   document.querySelectorAll('.card').forEach((c,i)=>later(()=>c.classList.add('face-up'),180+i*90));
+  startTimer();
 }
 function compute(){
   worker?.terminate();worker=null;result=null;const id=dealId;
@@ -52,25 +69,26 @@ function newHand(){
   renderDeal();compute();
   return readState();
 }
-async function reveal(estimate){
+async function reveal(estimate,{timedOut=false}={}){
   if(phase!=='guess')throw new Error('This hand has already been submitted. Deal a new hand to try again.');
   if(!Number.isFinite(estimate)||estimate<0||estimate>100)throw new Error('Enter a percentage between 0 and 100.');
-  const guess=setEstimate(estimate),id=dealId;phase='loading';
+  const guess=setEstimate(estimate),id=dealId;phase='loading';stopTimer();
   $('guess-view').hidden=true;$('result-view').hidden=false;
   $('result-view').innerHTML='<div class="result-loading"><span class="spinner"></span>Reading every possibility…</div>';
   const r=result||await pending;if(id!==dealId)return {cancelled:true};
-  if(!r){phase='guess';$('guess-view').hidden=false;$('result-view').innerHTML='<p>Couldn’t calculate this hand. Please try a new hand.</p>';return {error:'Calculation unavailable'};}
+  if(!r){phase='guess';$('guess-view').hidden=false;$('result-view').innerHTML='<p>Couldn’t calculate this hand. Please try a new hand.</p>';startTimer();return {error:'Calculation unavailable'};}
   phase='result';const error=Math.abs(guess-r.equity),onTarget=error<=5;
   stats.count++;stats.totalError+=error;stats.streak=onTarget?stats.streak+1:0;
   stats.history.push({guess,equity:r.equity,error});stats.history=stats.history.slice(-8);
   try{localStorage.setItem('felt-practice-v1',JSON.stringify(stats));}catch{}
   renderStats();
   const verdict=error<=2?'Beautiful read. Right on the money.':onTarget?'Nicely read. You’re on target.':error<=12?'Close. Keep tuning your intuition.':'A useful surprise. That’s how you learn.';
-  $('result-view').innerHTML=`<div class="result-label">YOUR ESTIMATED EQUITY</div><div class="result-equity">${r.equity.toFixed(1)}<span>%</span></div><div class="result-verdict ${onTarget?'':'off'}">${verdict}</div><div class="result-comparison"><span>Your read <strong>${guess}%</strong></span><span>Off by <strong>${error.toFixed(1)} pp</strong></span></div><div class="result-bar" aria-hidden="true"><span style="width:${r.win}%"></span><span style="width:${r.tie}%"></span></div><div class="result-breakdown"><span><b>${r.win.toFixed(1)}%</b>Win outright</span><span><b>${r.tie.toFixed(1)}%</b>Tie for best</span><span><b>${r.loss.toFixed(1)}%</b>Lose</span></div><button class="primary-button" id="next-hand">Deal the next hand <span>↵</span></button><p class="simulation-note">20,000 simulated deals · Approximate equity</p>`;
+  const why=explainEquity(hero,board,opponents,r);
+  $('result-view').innerHTML=`${timedOut?`<div class="timeout-note"><span>TIME</span>Your ${guess}% read was submitted.</div>`:''}<div class="result-label">YOUR EQUITY</div><div class="result-equity">${r.equity.toFixed(1)}<span>%</span></div><div class="result-verdict ${onTarget?'':'off'}">${verdict}</div><div class="result-comparison"><span>Your read <strong>${guess}%</strong></span><span>Off by <strong>${error.toFixed(1)} pp</strong></span></div><div class="result-bar" aria-hidden="true"><span style="width:${r.win}%"></span><span style="width:${r.tie}%"></span></div><div class="result-breakdown"><span><b>${r.win.toFixed(1)}%</b>Win outright</span><span><b>${r.tie.toFixed(1)}%</b>Tie for best</span><span><b>${r.loss.toFixed(1)}%</b>Lose</span></div><section class="why-result"><div class="why-title"><span>WHY THIS NUMBER?</span><strong>${why.made}</strong></div><p class="why-lead">${why.lead}</p><div class="reason-list"><div class="reason"><span class="reason-icon">＋</span><div><strong>Ways to improve</strong><p>${why.improve}</p></div></div><div class="reason"><span class="reason-icon">◇</span><div><strong>What can beat you</strong><p>${why.threat}</p></div></div><div class="reason"><span class="reason-icon">◎</span><div><strong>Opponent pressure</strong><p>${why.field}</p></div></div><div class="reason math-reason"><span class="reason-icon">∑</span><div><strong>How the math landed here</strong><p>${why.simulation}</p></div></div></div></section><button class="primary-button" id="next-hand">Deal the next hand <span>↵</span></button><p class="simulation-note">20,000 simulated deals · Approximate equity</p>`;
   $('next-hand').addEventListener('click',newHand);$('next-hand').focus({preventScroll:true});
   $('table-note').textContent=onTarget?'Good read. Your intuition is getting sharper.':'A new perspective for your next hand.';
-  const category=describe();const remaining=5-board.length;
-  $('learning-copy').textContent=`You have ${category.toLowerCase()}. ${remaining?`${remaining===2?'Two cards are':'One card is'} still to come, so both your hand and your opponents’ hands can improve.`:'The board is complete; uncertainty comes only from the opponents’ hidden cards.'} Against ${opponents===1?'one random hand':`${opponents} random hands`}, your estimated share is ${r.equity.toFixed(1)}%. Split pots count proportionally.`;
+  describe();
+  $('learning-copy').textContent=why.simulation;
   return {guess,error,...r};
 }
 function readState(){return {hero:hero.map(c=>ranks[c%13]+suits[Math.floor(c/13)]),board:board.map(c=>ranks[c%13]+suits[Math.floor(c/13)]),opponents,phase,estimate:Number($('estimate-number').value),...(phase==='result'?{result}:{}),handsPlayed:stats.count};}
@@ -81,8 +99,11 @@ document.querySelectorAll('[data-estimate]').forEach(b=>b.addEventListener('clic
 $('reveal').addEventListener('click',()=>reveal(Number($('estimate-number').value)));
 $('shuffle').addEventListener('click',newHand);
 $('street').addEventListener('change',newHand);$('opponent-count').addEventListener('change',newHand);
-$('help-button').addEventListener('click',()=>$('help-dialog').showModal());
+$('timer-select').value=String(timerSetting);
+$('timer-select').addEventListener('change',e=>{timerSetting=Number(e.target.value);try{localStorage.setItem('riverread-timer',String(timerSetting));}catch{}startTimer();});
+$('help-button').addEventListener('click',()=>{pauseTimer();$('help-dialog').showModal();});
 for(const id of ['close-help','start-practice'])$(id).addEventListener('click',()=>$('help-dialog').close());
+$('help-dialog').addEventListener('close',resumeTimer);
 $('help-dialog').addEventListener('click',e=>{if(e.target===$('help-dialog')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close();}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!$('help-dialog').open&&!['BUTTON','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();if(phase==='guess')reveal(Number($('estimate-number').value));else if(phase==='result')newHand();}});
 renderStats();renderDeal();compute();
