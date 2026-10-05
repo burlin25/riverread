@@ -69,6 +69,48 @@ function straightDraws(hero,board){
   return [...missing].sort((a,b)=>a-b);
 }
 
+function hitChance(outs,unseen,cardsToCome){
+  if(!outs||!cardsToCome)return 0;
+  let miss=1;
+  for(let i=0;i<cardsToCome;i++)miss*=(unseen-outs-i)/(unseen-i);
+  return (1-miss)*100;
+}
+
+export function analyzeDraw(hero,board){
+  const known=[...hero,...board],cardsToCome=5-board.length,unseen=52-known.length;
+  if(!cardsToCome)return {name:'No cards to come',rating:'Final board',outs:0,chance:0,chanceLabel:'The board is complete',detail:'There is no remaining draw. Your equity now depends only on the hidden opponent cards.'};
+  const suitCounts=[0,0,0,0],rankCounts=new Map();
+  known.forEach(card=>{suitCounts[suitOf(card)]++;rankCounts.set(rankOf(card),(rankCounts.get(rankOf(card))||0)+1);});
+  const flushSuit=[0,1,2,3].find(suit=>suitCounts[suit]===4&&hero.some(card=>suitOf(card)===suit));
+  const missingStraight=straightDraws(hero,board);
+  const straightOuts=missingStraight.reduce((sum,rank)=>sum+4-(rankCounts.get(rank)||0),0);
+  let name='',rating='',outs=0,detail='';
+  if(flushSuit!==undefined){
+    const flushOuts=13-suitCounts[flushSuit];
+    const boardRanks=new Set(board.filter(card=>suitOf(card)===flushSuit).map(rankOf));
+    let highestAvailable=14;while(boardRanks.has(highestAvailable))highestAvailable--;
+    const nut=hero.some(card=>suitOf(card)===flushSuit&&rankOf(card)===highestAvailable);
+    if(straightOuts){
+      name=`${nut?'Nut ':''}flush + straight draw`;rating='Premium';
+      const straightCards=new Set(missingStraight.flatMap(rank=>[0,1,2,3].map(suit=>suit*13+(rank-2))));
+      const flushCards=new Set([0,1,2,3,4,5,6,7,8,9,10,11,12].map(offset=>flushSuit*13+offset));
+      outs=[...new Set([...straightCards,...flushCards])].filter(card=>!known.includes(card)).length;
+      detail=`You can improve with a ${suitNames[flushSuit]} flush or a straight, giving you two strong ways to develop.`;
+    }else{
+      name=nut?'Nut flush draw':'Flush draw';rating=nut?'Very strong':'Strong';outs=flushOuts;
+      detail=nut?`Any ${suitNames[flushSuit]} completes the highest possible flush for this board.`:`Any ${suitNames[flushSuit]} completes a flush, though a higher flush can sometimes exist.`;
+    }
+  }else if(straightOuts){
+    name=straightOuts>=8?'Open-ended straight draw':'Gutshot straight draw';rating=straightOuts>=8?'Strong':'Limited';outs=straightOuts;
+    detail=straightOuts>=8?'Two different ranks can complete your straight.':'One rank can complete your straight, so the path is narrower.';
+  }else{
+    return {name:'No direct draw',rating:'Made-hand dependent',outs:0,chance:0,chanceLabel:'No immediate flush or straight draw',detail:'Improvement depends mainly on pairing a hole card or the board changing the best five-card hand.'};
+  }
+  const chance=hitChance(outs,unseen,cardsToCome);
+  const street=cardsToCome===2?'by the river':'on the river';
+  return {name,rating,outs,chance,chanceLabel:`${chance.toFixed(1)}% to complete ${street}`,detail:`${detail} These outs improve the draw, but they do not guarantee the pot.`};
+}
+
 function improvementText(hero,board){
   const remaining=5-board.length;
   if(!remaining)return 'The board is complete, so your hand can no longer improve. All remaining uncertainty comes from the hidden opponent cards.';
@@ -113,10 +155,10 @@ function threatText(hero,board){
 }
 
 export function explainEquity(hero,board,opponents,result){
-  const made=describeMadeHand(hero,board),remaining=5-board.length;
+  const made=describeMadeHand(hero,board),remaining=5-board.length,draw=analyzeDraw(hero,board);
   const lead=`Right now your best five-card hand is ${made}. ${remaining===2?'The turn and river can still change the lead.':remaining===1?'The river can still change the lead.':'The final board is set.'}`;
   const field=opponents===1?'This is heads-up: your hand only needs to beat one random two-card holding.':`You must beat all ${opponents} random hands at the same time. Even if you are favored against one player, every extra opponent adds another way for someone to connect with the board.`;
   const splitPoints=Math.max(0,result.equity-result.win);
   const simulation=`Across ${result.iterations.toLocaleString()} random deals, you won outright ${result.win.toFixed(1)}%, tied for the best hand ${result.tie.toFixed(1)}%, and lost ${result.loss.toFixed(1)}%. Full wins contributed ${result.win.toFixed(1)} equity points${splitPoints>=0.05?`, while your share of tied pots added ${splitPoints.toFixed(1)} more`:''}. That produces ${result.equity.toFixed(1)}% equity.`;
-  return {made,lead,improve:improvementText(hero,board),threat:threatText(hero,board),field,simulation};
+  return {made,draw,lead,improve:improvementText(hero,board),threat:threatText(hero,board),field,simulation};
 }
