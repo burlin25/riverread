@@ -56,3 +56,23 @@ The displayed equity is an estimate based on random simulation, so repeated runs
 ## Card artwork
 
 Card image attribution is available in [`dist/credits.txt`](dist/credits.txt).
+
+## Review my mistakes
+
+Open **Review my mistakes** below the table to revisit the last 20 practice hands
+missed by more than five percentage points. Pick a hand and submit a new estimate;
+the previous answer stays hidden until submission. The comparison uses the saved
+simulation result, so sampling variation does not affect the comparison. Reviews
+are untimed and do not change practice totals, average error, or streaks. Choose
+**Return to practice** to resume normal hands.
+
+Missed hands are saved only in this browser. Existing practice statistics are
+preserved, but older history cannot be reconstructed because it did not store
+cards. If browser storage is unavailable, a message explains that new progress
+may last only for the session.
+
+Run the automated checks with Node.js:
+
+```sh
+node --test tests/*.test.mjs
+```
